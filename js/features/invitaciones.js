@@ -104,9 +104,7 @@ async function sbGetCodes(){
     const ownerId = S.session?.id || getUser()?.id || 'u1';
     // Traer TODOS los códigos sin filtrar por owner_id
     // ya que algunos códigos antiguos pueden tener owner_id diferente
-    const res = await fetch(SUPA_URL+'/rest/v1/codigos_invitacion?select=codigo,tipo,activo,usado,usado_por,usado_en,creado_en,owner_id,vencimiento,entregado_a',{
-      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+(_authToken||SUPA_KEY)}
-    });
+    const res = await sbFetch('/rest/v1/codigos_invitacion?select=codigo,tipo,activo,usado,usado_por,usado_en,creado_en,owner_id,vencimiento,entregado_a');
     if(!res.ok) return [];
     const todos = await res.json();
     // Filtrar los que son del owner actual

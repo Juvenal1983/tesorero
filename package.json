@@ -13,7 +13,10 @@
     "test:v9":   "node tests/test_v9_staging.js",
     "test:e6":   "node tests/e6_movimientos_pin.js",
     "test:e7":   "node tests/e7_fondos_actividades.js",
-    "test:e7ui": "node tests/e7_ui.js"
+    "test:e7ui": "node tests/e7_ui.js",
+    "test:sesion": "node tests/sesion.test.js",
+    "test:sesion-ui": "node tests/sesion_token_expirado_ui.test.js",
+    "test:offline": "node tests/financiero.test.js && node tests/m005_registro_v9.test.js && node tests/sesion.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

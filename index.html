@@ -31,6 +31,8 @@
      Ver sección "Inyección de configuración de staging" en DEPLOY_STAGING.md -->
 <script src="__env.js" onerror="/* archivo opcional — solo existe en staging */"></script>
 <script defer src="js/core/config.js"></script>
+<!-- sesion.js: token vigente, renovación única y reintento acotado (JWT expired). -->
+<script defer src="js/core/sesion.js"></script>
 <!-- datos_v9.js: capa de datos relacional. Solo activa cuando V9_RELACIONAL === true. -->
 <script defer src="js/core/datos_v9.js"></script>
 <script defer src="js/core/integraciones-legacy.js"></script>

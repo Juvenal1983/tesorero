@@ -31,18 +31,21 @@ async function _v9Fetch(path, opts = {}, accessToken) {
   const _snapSession = (typeof _v9SessionId !== 'undefined') ? _v9SessionId : 0;
 
   const base = _v9BaseUrl();
-  const token = accessToken || (typeof _authToken !== 'undefined' && _authToken) || SUPA_KEY;
   const url = base + path;
 
   const headers = {
     'apikey': SUPA_KEY,
-    'Authorization': `Bearer ${token}`,
     'Content-Type': 'application/json',
     'Accept': 'application/json',
     ...(opts.headers || {}),
   };
 
-  const res = await fetch(url, { ...opts, headers });
+  // Sesión: Sesion.fetchAuth elige el token vigente (accessToken es solo una pista y
+  // puede estar vencida), renueva una sola vez ante "JWT expired" y reintenta una vez.
+  // Los reintentos reenvían el MISMO cuerpo (mismo id / idempotency_key): no duplican.
+  const res = (typeof Sesion !== 'undefined')
+    ? await Sesion.fetchAuth(url, { ...opts, headers }, accessToken)
+    : await fetch(url, { ...opts, headers: { ...headers, 'Authorization': `Bearer ${accessToken || (typeof _authToken !== 'undefined' && _authToken) || SUPA_KEY}` } });
 
   // Guard 1 — sesión cambiada mientras esperábamos la respuesta HTTP.
   if (typeof _v9SessionId !== 'undefined' && _snapSession !== _v9SessionId) {
@@ -655,11 +658,10 @@ async function guardarPinV9(cuentaId, alumnoId, pin, accessToken) {
 
   const base = _v9BaseUrl();
   const url  = base + '/rpc/tesorero_set_pin';
-  const res  = await fetch(url, {
+  const _optsPin = {
     method:  'POST',
     headers: {
       'apikey':        SUPA_KEY,
-      'Authorization': `Bearer ${accessToken}`,
       'Content-Type':  'application/json',
       'Accept':        'application/json',
     },
@@ -668,7 +670,10 @@ async function guardarPinV9(cuentaId, alumnoId, pin, accessToken) {
       p_alumno_id: alumnoId,
       p_pin:       pinTrimmed,
     }),
-  });
+  };
+  const res  = (typeof Sesion !== 'undefined')
+    ? await Sesion.fetchAuth(url, _optsPin, accessToken)
+    : await fetch(url, { ..._optsPin, headers: { ..._optsPin.headers, 'Authorization': `Bearer ${accessToken}` } });
   if (!res.ok) {
     const txt = await res.text().catch(() => String(res.status));
     throw new Error(`[datos_v9] guardarPinV9: HTTP ${res.status} — ${txt}`);
@@ -708,11 +713,25 @@ async function crearMovimientoV9(cuentaId, cursoId, data, accessToken) {
     archivos:    data.archivos    || null,
     comprobante: data.comprobante || null,
   };
-  const rows = await _v9Fetch(
-    '/movimientos?select=*',
-    { method: 'POST', headers: { 'Prefer': 'return=representation' }, body: JSON.stringify(payload) },
-    accessToken
-  );
+  let rows;
+  try {
+    rows = await _v9Fetch(
+      '/movimientos?select=*',
+      { method: 'POST', headers: { 'Prefer': 'return=representation' }, body: JSON.stringify(payload) },
+      accessToken
+    );
+  } catch (e) {
+    // Reintento del MISMO envío (mismo id) cuya primera respuesta se perdió: la fila ya
+    // existe. Se devuelve esa fila en vez de fallar o crear otra (idempotencia por id).
+    if (e && e.status === 409 && /23505|duplicate key/i.test(String(e.body || ''))) {
+      const ya = await _v9Fetch(
+        `/movimientos?id=eq.${encodeURIComponent(id)}&cuenta_id=eq.${encodeURIComponent(cuentaId)}&select=*&limit=1`,
+        {}, accessToken
+      );
+      if (Array.isArray(ya) && ya.length === 1) return { ...ya[0], id };
+    }
+    throw e;
+  }
   if (!Array.isArray(rows) || rows.length === 0)
     throw new Error('[datos_v9] crearMovimientoV9: INSERT sin respuesta — verifica RLS y permisos.');
   return { ...rows[0], id };

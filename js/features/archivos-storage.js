@@ -39,20 +39,16 @@
 // Devuelve la URL firmada completa o null si falla.
 async function generarUrlFirmadaStorage(storagePath, expiresIn) {
   expiresIn = expiresIn || 3600; // 1 hora por defecto (no 1 año)
-  const token = _authToken || SUPA_KEY;
   try {
-    const res = await fetch(
-      SUPA_URL + '/storage/v1/object/sign/comprobantes/' + storagePath,
-      {
-        method: 'POST',
-        headers: {
-          'apikey': SUPA_KEY,
-          'Authorization': 'Bearer ' + token,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ expiresIn }),
-      }
-    );
+    const _urlSign = SUPA_URL + '/storage/v1/object/sign/comprobantes/' + storagePath;
+    const _optsSign = {
+      method: 'POST',
+      headers: { 'apikey': SUPA_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expiresIn }),
+    };
+    const res = (typeof Sesion !== 'undefined')
+      ? await Sesion.fetchAuth(_urlSign, _optsSign, _authToken)
+      : await fetch(_urlSign, { ..._optsSign, headers: { ..._optsSign.headers, 'Authorization': 'Bearer ' + (_authToken || SUPA_KEY) } });
     if (!res.ok) {
       const err = await res.text().catch(() => '');
       console.warn('[Storage] generarUrlFirmadaStorage falló:', res.status, err);
@@ -118,19 +114,25 @@ async function subirArchivoStorage(archivo, movId){
     // legacy repetidos (ej. dos cuentas con curso "5to-A").
     const cuentaId = (S && S._v9CuentaId) ? S._v9CuentaId : 'sin-cuenta';
     const cursoId  = (S && S.cursoId)     ? S.cursoId     : 'sin-curso';
-    const storagePath = cuentaId + '/' + cursoId + '/' + movId + '/' + uid() + '.' + ext;
-    const token = _authToken || SUPA_KEY;
+    // Nombre ESTABLE por adjunto (_sid se asigna una vez y vive en el mismo objeto que
+    // el formulario conserva): reintentar la subida —tras renovar sesión o con
+    // "Subir pendientes"— sobrescribe el mismo objeto (x-upsert) en vez de duplicarlo.
+    if(!archivo._sid) archivo._sid = uid();
+    const storagePath = cuentaId + '/' + cursoId + '/' + movId + '/' + archivo._sid + '.' + ext;
 
-    const res = await fetch(SUPA_URL+'/storage/v1/object/comprobantes/'+storagePath, {
+    const _optsUp = {
       method: 'POST',
       headers: {
         'apikey': SUPA_KEY,
-        'Authorization': 'Bearer '+token,
         'Content-Type': tipo,
         'x-upsert': 'true'
       },
       body: blob
-    });
+    };
+    const _urlUp = SUPA_URL+'/storage/v1/object/comprobantes/'+storagePath;
+    const res = (typeof Sesion!=='undefined')
+      ? await Sesion.fetchAuth(_urlUp, _optsUp, _authToken)
+      : await fetch(_urlUp, {..._optsUp, headers:{..._optsUp.headers,'Authorization':'Bearer '+(_authToken||SUPA_KEY)}});
 
     if(!res.ok){
       const err = await res.text().catch(()=>'');

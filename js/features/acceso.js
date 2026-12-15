@@ -585,16 +585,15 @@ async function respaldoAutomatico(userId){
     const blob = new Blob([contenido], { type: 'application/json' });
     const path = `respaldos/${userId}/${hoy}.json`;
 
-    const res = await fetch(`${SUPA_URL}/storage/v1/object/${path}`, {
+    const _urlResp = `${SUPA_URL}/storage/v1/object/${path}`;
+    const _optsResp = {
       method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + _authToken,
-        'apikey': SUPA_KEY,
-        'Content-Type': 'application/json',
-        'x-upsert': 'true',
-      },
+      headers: { 'apikey': SUPA_KEY, 'Content-Type': 'application/json', 'x-upsert': 'true' },
       body: blob,
-    });
+    };
+    const res = (typeof Sesion !== 'undefined')
+      ? await Sesion.fetchAuth(_urlResp, _optsResp, _authToken)
+      : await fetch(_urlResp, { ..._optsResp, headers: { ..._optsResp.headers, 'Authorization': 'Bearer ' + _authToken } });
 
     if(res.ok || res.status===200){
       previewStorage.setItem(keyUltimo, hoy);

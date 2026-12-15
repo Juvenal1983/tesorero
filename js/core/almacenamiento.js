@@ -114,10 +114,10 @@ function puedeEnviarCobranza() {
 
 // ── Supabase helpers ─────────────────────────────────
 async function sbFetch(path, opts={}){
-  const token = _authToken || SUPA_KEY;
-  return fetch(SUPA_URL+path,{...opts,
-    headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+token,
-      'Content-Type':'application/json',...(opts.headers||{})}});
+  const headers={'apikey':SUPA_KEY,'Content-Type':'application/json',...(opts.headers||{})};
+  // Token vigente + renovación única + un reintento solo ante JWT expirado (sesion.js).
+  if(typeof Sesion!=='undefined') return Sesion.fetchAuth(SUPA_URL+path,{...opts,headers},_authToken);
+  return fetch(SUPA_URL+path,{...opts,headers:{...headers,'Authorization':'Bearer '+(_authToken||SUPA_KEY)}});
 }
 async function sbGet(table, filters=''){
   try{ const r=await sbFetch('/rest/v1/'+table+'?'+filters+'&limit=500');

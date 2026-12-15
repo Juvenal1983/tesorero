@@ -26,9 +26,16 @@ async function saveMov(){
     const btn = document.querySelector('[onclick*="saveMov"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
     try {
+      // Id estable por envío: si el guardado falla (p. ej. sesión vencida) y el usuario
+      // vuelve a pulsar Guardar, se reutiliza el MISMO id → no se crea una segunda fila.
+      if (!window._mvIdPendiente) window._mvIdPendiente = uid();
+      movData.id = window._mvIdPendiente;
       const dbRow = await crearMovimientoV9(S._v9CuentaId, S.cursoId, movData, _authToken);
+      window._mvIdPendiente = null;
       if (!DB.movimientos) DB.movimientos = [];
-      DB.movimientos.push(_mapMovimiento({ ...dbRow, archivos: archivosLocales }));
+      if (!DB.movimientos.some(m => m.id === dbRow.id)) {
+        DB.movimientos.push(_mapMovimiento({ ...dbRow, archivos: archivosLocales }));
+      }
       window._archivos = [];
       closeModal();
       go('movimientos');
@@ -73,7 +80,12 @@ async function saveMov(){
       }
     } catch (err) {
       console.error('[saveMov v9]', err);
-      showToast('❌ Error al guardar movimiento: ' + (err.message || err), '#E24B4A');
+      if (err && err.sesionExpirada) {
+        // El formulario y el adjunto siguen intactos; el reingreso aparece sobre la pantalla.
+        showToast('🔒 Tu sesión expiró. Vuelve a ingresar y pulsa Guardar otra vez (no se perdió nada).', '#E24B4A');
+      } else {
+        showToast('❌ Error al guardar movimiento: ' + (err.message || err), '#E24B4A');
+      }
       if (btn) { btn.disabled = false; btn.textContent = 'Guardar'; }
     }
     return;

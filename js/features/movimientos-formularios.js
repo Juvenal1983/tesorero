@@ -1,5 +1,6 @@
 // js/features/movimientos-formularios.js — extraído de la copia de demostración.
 function modalMov(){
+  window._mvIdPendiente=null; // formulario nuevo = envío nuevo (id estable solo entre reintentos del mismo)
   const cur=getCurso();
   return `<div class="modal" style="max-width:540px">
     <div class="modal-hdr"><div class="modal-title">Nuevo movimiento</div><button class="close-btn" onclick="closeModal()">×</button></div>
